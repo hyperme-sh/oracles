@@ -61,7 +61,10 @@ regexes = [
 [[rules.allowlists]]
 description = "Verified file hashes or official Python signing fingerprint in this immutable object"
 condition = "AND"
-paths = ['bfe4ceb35f423b606ee7b49482214aa62c7f7406\.txt$']
+paths = [
+  'bfe4ceb35f423b606ee7b49482214aa62c7f7406\.txt$',
+  '0d896702bcaa4a72fe196be79ef8dec0659883b6\.txt$',
+]
 regexTarget = "secret"
 regexes = [
   '^7169605F62C751356D054A26A821E680E5FA6305$',
