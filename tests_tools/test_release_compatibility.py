@@ -1,3 +1,4 @@
+from copy import deepcopy
 import hashlib
 import importlib.util
 import json
@@ -58,3 +59,16 @@ def test_mutable_release_cannot_be_the_baseline():
     stable = [{"tag_name": "v0.1.1", "immutable": False, "prerelease": False, "draft": False}]
     with pytest.raises(ValueError, match="immutable"):
         policy.verify(*fixture(stable, False))
+
+
+def test_minor_module_addition_preserves_exported_installer_metadata():
+    contract_path = Path(__file__).resolve().parents[1] / "releases/candidate/contract.json"
+    previous = json.loads(contract_path.read_text())
+    package = next(path.rsplit("/", 1)[0] for path in previous["packaged_file_sha256"]
+                   if path.endswith("/__init__.py"))
+    candidate = deepcopy(previous)
+    candidate["packaged_file_sha256"][f"{package}/example_additive_module.py"] = "f" * 64
+    assert policy.additive_python_modules(previous, candidate)
+
+    candidate["requires_python"] = ">=99"
+    assert not policy.additive_python_modules(previous, candidate)

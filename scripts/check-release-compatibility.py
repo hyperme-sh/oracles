@@ -85,12 +85,15 @@ def additive_python_modules(old, new):
     package initializer, coverage declaration or manifest field may change.
     Consumer tests are still required; this is not semantic/provider acceptance.
     """
-    fields = {'schema_version', 'coverage', 'packaged_file_sha256'}
+    metadata = {'requires_python', 'requires_dist', 'provides_extra', 'entry_points'}
+    fields = {'schema_version', 'coverage', 'packaged_file_sha256'} | metadata
     if not isinstance(old, dict) or not isinstance(new, dict):
         return False
     if set(old) != fields or set(new) != fields or old['schema_version'] != 1 or new['schema_version'] != 1:
         return False
     if old['coverage'] != new['coverage'] or not isinstance(old['coverage'], str):
+        return False
+    if any(old[field] != new[field] for field in metadata):
         return False
     before, after = old['packaged_file_sha256'], new['packaged_file_sha256']
     if not isinstance(before, dict) or not before or not isinstance(after, dict):
