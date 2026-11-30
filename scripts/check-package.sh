@@ -72,9 +72,9 @@ cmp "$scratch/contract/contract.json" "$scratch/rebuilt-contract/contract.json"
 .venv/bin/python scripts/verify_dependency_transition.py releases/qualification/contract.json "$scratch/contract/contract.json" releases/prepared/dependency-transition.json tests_artifacts/dependencies/manifest.json
 
 # Provide the candidate declaration from the same wheel that passed package checks.
+python3 scripts/export_release_contract.py "$scratch"/dist/*.whl \
+  --output "$scratch/release-candidate" --release-candidate
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  python3 scripts/export_release_contract.py "$scratch"/dist/*.whl \
-    --output "$scratch/release-candidate" --release-candidate
   for file in release.json contract.json; do
     {
       printf '### Release candidate %s\n\n```json\n' "$file"
