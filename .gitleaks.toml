@@ -15,6 +15,15 @@ regexes = [
 ]
 
 [[rules.allowlists]]
+description = "Reviewed Oracles 0.1.1 candidate auth.py source SHA256"
+condition = "AND"
+paths = ['''(?:^|/)releases/candidate/contract\.json$''']
+regexTarget = "secret"
+regexes = [
+  '^bf73ae33d2a8034abe1090d3f2a29748dc0f51fabeec4ef366a101dd87ec7507$',
+]
+
+[[rules.allowlists]]
 description = "Public signing fingerprint from the official Python base image"
 condition = "AND"
 paths = ['image-config\.json$']

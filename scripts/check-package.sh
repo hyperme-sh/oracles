@@ -71,6 +71,19 @@ cmp "$scratch/contract/contract.json" "$scratch/rebuilt-contract/contract.json"
 # Only the recorded 0.24 private-pin transition is qualified here.
 .venv/bin/python scripts/verify_dependency_transition.py releases/qualification/contract.json "$scratch/contract/contract.json" releases/prepared/dependency-transition.json tests_artifacts/dependencies/manifest.json
 
+# Provide the candidate declaration from the same wheel that passed package checks.
+python3 scripts/export_release_contract.py "$scratch"/dist/*.whl \
+  --output "$scratch/release-candidate" --release-candidate
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  for file in release.json contract.json; do
+    {
+      printf '### Release candidate %s\n\n```json\n' "$file"
+      cat "$scratch/release-candidate/$file"
+      printf '```\n\n'
+    } | tee -a "$GITHUB_STEP_SUMMARY"
+  done
+fi
+
 # Retain the exact validated bytes for the release channel; never rebuild them.
 if [[ -n "${RELEASE_ARTIFACT_DIR:-}" ]]; then
   mkdir -p "$RELEASE_ARTIFACT_DIR"

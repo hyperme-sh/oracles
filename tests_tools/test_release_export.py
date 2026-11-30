@@ -75,3 +75,43 @@ def test_dependency_header_order_does_not_change_contract(tmp_path):
     before, _ = exporter.snapshot(wheel(tmp_path, change=change(['alpha', 'beta'])))
     after, _ = exporter.snapshot(wheel(tmp_path, change=change(['beta', 'alpha'])))
     assert before == after
+
+
+def test_candidate_is_bound_to_the_tested_wheel(tmp_path):
+    package = wheel(tmp_path, '0.1.1')
+    contract, metadata = exporter.snapshot(package)
+    (tmp_path / 'pyproject.toml').write_text('[project]\nversion = "0.1.1"\n')
+    (tmp_path / 'release-policy.json').write_text('{"component":"fixture-owner","line":"0.1"}')
+
+    manifest = exporter.release_candidate(tmp_path, contract, metadata)
+    component = manifest['components']['fixture-owner']
+    digest = hashlib.sha256(package.read_bytes()).hexdigest()
+    assert component['version'] == '0.1.1'
+    assert component['contract_sha256'] == hashlib.sha256(contract).hexdigest()
+    assert component['artifact'] == {
+        'kind': 'package', 'uri': f'urn:sha256:{digest}', 'sha256': digest,
+    }
+
+    candidate = tmp_path / 'releases/candidate'
+    candidate.mkdir(parents=True)
+    (candidate / 'release.json').write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match='Commit release.json and contract.json together'):
+        exporter.release_candidate(tmp_path, contract, metadata)
+
+    (candidate / 'contract.json').write_bytes(contract)
+    assert exporter.release_candidate(tmp_path, contract, metadata) == manifest
+
+    component['artifact']['sha256'] = '0' * 64
+    (candidate / 'release.json').write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match='differs from the tested wheel'):
+        exporter.release_candidate(tmp_path, contract, metadata)
+
+    component['artifact']['sha256'] = digest
+    (candidate / 'release.json').write_text(json.dumps(manifest))
+    (candidate / 'contract.json').write_bytes(b'{}\n')
+    with pytest.raises(ValueError, match='differs from the tested wheel'):
+        exporter.release_candidate(tmp_path, contract, metadata)
+
+    (tmp_path / 'pyproject.toml').write_text('[project]\nversion = "0.1.2"\n')
+    with pytest.raises(ValueError, match='does not match its package version'):
+        exporter.release_candidate(tmp_path, contract, metadata)
