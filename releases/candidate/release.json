@@ -1,0 +1,16 @@
+{
+  "components": {
+    "oracles": {
+      "artifact": {
+        "kind": "package",
+        "sha256": "90271e52b531191f1ab9454068c8d8951dd6970c5b724ebd5414b8fe798a48b5",
+        "uri": "urn:sha256:90271e52b531191f1ab9454068c8d8951dd6970c5b724ebd5414b8fe798a48b5"
+      },
+      "contract": "contract.json",
+      "contract_sha256": "5285c4494d23ae6f4a63b848d19a45430e7da50302f0760c40c3099e0fa87835",
+      "version": "0.1.1"
+    }
+  },
+  "line": "0.1",
+  "schema_version": 1
+}
