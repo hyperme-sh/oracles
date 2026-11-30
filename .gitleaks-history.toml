@@ -64,6 +64,7 @@ condition = "AND"
 paths = [
   'bfe4ceb35f423b606ee7b49482214aa62c7f7406\.txt$',
   '0d896702bcaa4a72fe196be79ef8dec0659883b6\.txt$',
+  '7cf7b38f1c06d3623c91899fd2bf7c3f48ffae32\.txt$',
 ]
 regexTarget = "secret"
 regexes = [

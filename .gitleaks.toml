@@ -18,9 +18,9 @@ regexes = [
 description = "Reviewed Oracles 0.1.1 candidate auth.py source SHA256"
 condition = "AND"
 paths = ['''(?:^|/)releases/candidate/contract\.json$''']
-regexTarget = "line"
+regexTarget = "secret"
 regexes = [
-  '''^[ \t]*"oracles_service/auth\.py": "bf73ae33d2a8034abe1090d3f2a29748dc0f51fabeec4ef366a101dd87ec7507",[\r\n]*$''',
+  '^bf73ae33d2a8034abe1090d3f2a29748dc0f51fabeec4ef366a101dd87ec7507$',
 ]
 
 [[rules.allowlists]]
