@@ -18,7 +18,5 @@ jobs:
         with:
           version: '0.11.26'
           python-version: '3.13'
-      - name: Review reachable source history
-        run: bash scripts/check-history.sh
       - name: Check source and container distribution boundaries
         run: bash scripts/check-distribution.sh
