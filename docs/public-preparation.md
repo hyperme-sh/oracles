@@ -11,7 +11,7 @@ incorrect supplement versions and changed hashes. The final-image check compares
 the index against every installed distribution and verifies the copied bytes.
 Base-image copyright files remain installed.
 
-Streamlit 1.66.1 uses its exact upstream LICENSE and NOTICES. jwcrypto 1.6.1,
+jwcrypto 1.6.1,
 psycopg 3.3.7 and psycopg-binary 3.3.7 include the full GPL text referenced by
 their LGPL terms; the binary package also retains the libxcrypt notices.
 Verbatim upstream texts and source/version/hash records live under

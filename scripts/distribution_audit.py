@@ -53,11 +53,12 @@ def git_inventory(root):
         query=parse_qs(parsed.query)
         subdirectory={'operator-ban-store':'core/user-service/contracts',
             'controlplane-legacy-auth-bridge':'compatibility'}.get(package['name'])
-        expected_query={'rev':[revision]}
+        expected_query={'rev':query.get('rev', [])}
         if subdirectory:expected_query['subdirectory']=[subdirectory]
         if (parsed.scheme!='https' or parsed.netloc!='github.com' or
             PUBLIC_GIT.get(package['name'])!=repo or not re.fullmatch('[0-9a-f]{40}',revision) or
-            query!=expected_query):
+            len(expected_query['rev']) != 1 or
+            not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', expected_query['rev'][0]) or query!=expected_query):
             raise ValueError('Unreviewed Git dependency: '+package['name'])
         rows.append({'name':package['name'],'repository':repo,'revision':revision})
     if {r['name'] for r in rows}!=set(PUBLIC_GIT):
