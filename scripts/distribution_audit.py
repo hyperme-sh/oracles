@@ -77,7 +77,7 @@ def check_tree(root, *, source=False):
         if path.suffix=='.py':
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore', SyntaxWarning)
-                tree=ast.parse(path.read_text(errors='replace'))
+                tree=ast.parse(path.read_bytes())
             for node in ast.walk(tree):
                 names=([a.name for a in node.names] if isinstance(node,ast.Import)
                        else [node.module or ''] if isinstance(node,ast.ImportFrom) else [])

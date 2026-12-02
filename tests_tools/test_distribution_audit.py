@@ -114,3 +114,12 @@ def test_final_image_notice_inventory_and_bytes_are_verified(tmp_path):
     (directory / 'LICENSE').write_bytes(b'altered terms')
     with pytest.raises(ValueError, match='bytes'):
         audit.verify_notice_bundle(tmp_path, [{'name': 'example', 'version': '1.0'}])
+
+
+def test_python_bom_is_parsed_before_checking_imports(tmp_path):
+    module = tmp_path / 'sample.py'
+    module.write_bytes(b'\xef\xbb\xbfimport os\n')
+    audit.check_tree(tmp_path, source=True)
+    module.write_bytes(b'\xef\xbb\xbfimport stripe\n')
+    with pytest.raises(ValueError, match='Hosted-only import'):
+        audit.check_tree(tmp_path, source=True)
