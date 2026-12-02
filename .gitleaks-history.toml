@@ -116,3 +116,17 @@ regexTarget = "secret"
 regexes = [
   '^782b72fe9de25f68b087c182bda1b366b471b30b921e98dc03bb9c5cf24169ac$',
 ]
+
+[[rules.allowlists]]
+description = "Verified SHA-256 of the packaged oracles_service/auth.py"
+condition = "AND"
+paths = ['37eef1e792526b34205b20fa909b1f5062a94f7f\.txt$']
+regexTarget = "secret"
+regexes = ['^bf73ae33d2a8034abe1090d3f2a29748dc0f51fabeec4ef366a101dd87ec7507$']
+
+[[rules.allowlists]]
+description = "Exact Ed25519PrivateKey type annotations in the retained API wheel"
+condition = "AND"
+paths = ['7fbb2157c315ed3ca83be091ccc517b2575a6b49-156\.txt$', '7fbb2157c315ed3ca83be091ccc517b2575a6b49-160\.txt$']
+regexTarget = "line"
+regexes = ['^\s*signing_key: Ed25519PrivateKey\s*$']
