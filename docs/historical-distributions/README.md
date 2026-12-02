@@ -20,7 +20,9 @@ no-rewrite instruction.
 
 ## Older GHCR images
 
-The hosted `Historical image review` workflow uses a read-only package token to
+The historical GHCR and one-off archived registry workflows have been retired. The following describes the previous review and its recorded results.
+
+The hosted `Historical image review` workflow used a read-only package token to
 paginate every currently retained tag in `hyperme-sh/oracles/runtime`. It records
 tag-to-manifest observations, deduplicates immutable Linux amd64 digests and
 reports other platform descriptors without claiming they were scanned. Each
@@ -55,7 +57,7 @@ read access rather than expanding that credential.
 
 The ACR inventory is separate from this GHCR enumeration. Read-only access must
 use Infra's configured Azure subscription, not a workstation's unrelated default.
-The one-off `Archived registry image review` workflow accepts an observed digest
+The one-off `Archived registry image review` workflow accepted an observed digest
 and reads a temporary pull-only credential through repository secrets. Its
 operator supplies the registry host and `oracles` repository scope, verifies the
 credential's pull-only claims, runs the static job and deletes those temporary
