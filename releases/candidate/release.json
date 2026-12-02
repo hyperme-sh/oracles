@@ -3,11 +3,11 @@
     "oracles": {
       "artifact": {
         "kind": "package",
-        "sha256": "90271e52b531191f1ab9454068c8d8951dd6970c5b724ebd5414b8fe798a48b5",
-        "uri": "urn:sha256:90271e52b531191f1ab9454068c8d8951dd6970c5b724ebd5414b8fe798a48b5"
+        "sha256": "1503d5d0df68db79941d404c4a9cbeab07427c272247e43164914273d8c91b84",
+        "uri": "urn:sha256:1503d5d0df68db79941d404c4a9cbeab07427c272247e43164914273d8c91b84"
       },
       "contract": "contract.json",
-      "contract_sha256": "5285c4494d23ae6f4a63b848d19a45430e7da50302f0760c40c3099e0fa87835",
+      "contract_sha256": "d845d45a7442dd922c51f480b3b69d515875053be1b061adabbb648fa3f821b8",
       "version": "0.1.1"
     }
   },
