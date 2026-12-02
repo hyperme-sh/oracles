@@ -6,12 +6,7 @@ No running TEST channel is pinned or moved by the review.
 
 ## Source findings
 
-[Source classification records](../../.github/workflows/historical-source-findings.json) classifies the 162 matches in 12
-historical wheel blobs reported by the earlier reachable-history review. Each
-entry identifies the Git object, member and SHA-256; no source contents or
-credential values are copied into the report. The non-shallow history check
-compares these classifications with actual archived bytes and reports new,
-unclassified matches separately.
+The retired reachable-history review classified 162 matches in 12 historical wheel blobs.
 
 The matches include 75 database migrations, 36 domain contracts, 15 persistence
 implementation files, 12 event contracts, 6 business implementation files,

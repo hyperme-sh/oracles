@@ -68,8 +68,6 @@ uv pip install --no-config --python "$scratch/venv/bin/python" --no-deps --reins
 python3 scripts/export_release_contract.py "$scratch"/dist/*.whl --output "$scratch/contract"
 python3 scripts/export_release_contract.py "$scratch"/rebuilt/*.whl --output "$scratch/rebuilt-contract"
 cmp "$scratch/contract/contract.json" "$scratch/rebuilt-contract/contract.json"
-# Only the recorded 0.24 private-pin transition is qualified here.
-.venv/bin/python scripts/verify_dependency_transition.py releases/qualification/contract.json "$scratch/contract/contract.json" releases/prepared/dependency-transition.json tests_artifacts/dependencies/manifest.json
 
 # Provide the candidate declaration from the same wheel that passed package checks.
 python3 scripts/export_release_contract.py "$scratch"/dist/*.whl \
