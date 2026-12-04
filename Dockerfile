@@ -1,4 +1,4 @@
-FROM python:3.13-bookworm AS install
+FROM python:3.15-bookworm AS install
 COPY requirements.txt *.whl /candidate/
 RUN python -m venv /opt/runtime && /opt/runtime/bin/pip install --no-cache-dir --no-deps -r /candidate/requirements.txt && /opt/runtime/bin/pip install --no-deps /candidate/*.whl && /opt/runtime/bin/pip check
 # Copy the owner texts from the installed, qualified distribution.
@@ -9,7 +9,7 @@ RUN /opt/runtime/bin/python /notice-tools/prepare_notices.py /owner-notices/thir
 # API runtime does not serve notebook browser extensions.
 RUN rm -rf /opt/runtime/share/jupyter
 
-FROM python:3.13-slim-bookworm
+FROM python:3.15-slim-bookworm
 COPY --from=install /opt/runtime /opt/runtime
 COPY --from=install /owner-notices /usr/share/doc/oracles-service
 LABEL org.opencontainers.image.source="https://github.com/hyperme-sh/oracles"
