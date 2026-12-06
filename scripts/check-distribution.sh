@@ -12,7 +12,8 @@ cleanup() { if [[ "$owned_image" == 1 ]]; then docker image rm "$image" >/dev/nu
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-mkdir "$scratch/source" "$scratch/tool" "$scratch/layers"
+mkdir "$scratch/source" "$scratch/tool"
+mkdir -m 700 "$scratch/layers"
 git archive HEAD | tar -xf - -C "$scratch/source"
 "$python" scripts/distribution_audit.py source "$scratch/source"
 version=8.30.1
