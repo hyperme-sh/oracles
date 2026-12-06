@@ -102,8 +102,12 @@ def source_audit(root):
 
 
 def unpack_image(archive, destination, *, require_unprivileged=True):
+    workspace = Path.cwd()
+    archive = Path(archive).absolute()
     destination = Path(destination).absolute()
-    if destination.parent != Path.cwd() or not destination.name:
+    if archive.parent != workspace or not archive.name:
+        raise ValueError("Image archive must be inside the working directory")
+    if destination.parent != workspace or not destination.name:
         raise ValueError("Image output must be a new directory inside the working directory")
     directory = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
@@ -112,7 +116,8 @@ def unpack_image(archive, destination, *, require_unprivileged=True):
             raise ValueError("Image audit requires a working directory protected from other writers")
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(destination)
-        fd = os.open(archive, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        name = os.path.basename(archive)
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         with os.fdopen(fd, "rb") as source:
             if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
                 raise ValueError("Image archive must be a regular file")
