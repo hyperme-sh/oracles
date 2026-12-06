@@ -41,7 +41,8 @@ def tar_bytes(files):
     return buf.getvalue()
 
 
-def test_each_layer_is_scanned_even_if_later_layer_deletes_file(tmp_path):
+def test_each_layer_is_scanned_even_if_later_layer_deletes_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     archive=tmp_path/'image.tar'
     archive.write_bytes(tar_bytes({'manifest.json':json.dumps([{'Config':'config.json','Layers':['a.tar','b.tar']}]).encode(),
         'config.json':b'{"config":{"User":"65532:65532"}}',
@@ -51,11 +52,24 @@ def test_each_layer_is_scanned_even_if_later_layer_deletes_file(tmp_path):
     with pytest.raises(ValueError):audit.check_tree(root/'0'/'app')
 
 
-def test_layer_traversal_is_rejected(tmp_path):
+def test_layer_traversal_is_rejected(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     archive=tmp_path/'image.tar'
     archive.write_bytes(tar_bytes({'manifest.json':b'[{"Config":"c","Layers":["a"]}]',
         'c':b'{"config":{"User":"65532:65532"}}','a':tar_bytes({'../outside':b'bad'})}))
     with pytest.raises(ValueError,match='Unsafe'):audit.unpack_image(archive,tmp_path/'layers')
+    assert not (tmp_path/'layers').exists()
+
+
+def test_existing_image_output_is_preserved(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    destination = tmp_path / 'layers'
+    destination.mkdir()
+    report = destination / 'image-config.json'
+    report.write_bytes(b'prior report')
+    with pytest.raises(FileExistsError):
+        audit.unpack_image(tmp_path / 'unused.tar', destination)
+    assert report.read_bytes() == b'prior report'
 
 
 def test_plain_dpkg_record_keeps_its_bytes_for_secret_scanning(tmp_path):

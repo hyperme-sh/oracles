@@ -12,7 +12,8 @@ cleanup() { if [[ "$owned_image" == 1 ]]; then docker image rm "$image" >/dev/nu
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-mkdir "$scratch/source" "$scratch/tool" "$scratch/layers"
+mkdir "$scratch/source" "$scratch/tool"
+mkdir -m 700 "$scratch/layers"
 git archive HEAD | tar -xf - -C "$scratch/source"
 "$python" scripts/distribution_audit.py source "$scratch/source"
 version=8.30.1
@@ -54,10 +55,11 @@ python3 scripts/assert-no-source-bundles.py "$scratch/image.tar"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
   --user "$(id -u):$(id -g)" \
   --mount "type=bind,src=$PWD/scripts/distribution_audit.py,dst=/audit.py,readonly" \
-  --mount "type=bind,src=$scratch/image.tar,dst=/image.tar,readonly" \
   --mount "type=bind,src=$scratch/layers,dst=/layers" \
-  --entrypoint /opt/runtime/bin/python "$image" -I /audit.py image /image.tar --output /layers
-scan "$scratch/layers"
+  --mount "type=bind,src=$scratch/image.tar,dst=/layers/image.tar,readonly" \
+  --workdir /layers \
+  --entrypoint /opt/runtime/bin/python "$image" -I /audit.py image image.tar --output inspected
+scan "$scratch/layers/inspected"
 # Static metadata only: no server, database, credentials or external requests.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
   --mount "type=bind,src=$PWD/scripts/distribution_audit.py,dst=/audit.py,readonly" \
