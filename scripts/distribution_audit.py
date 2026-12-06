@@ -4,9 +4,12 @@ import hashlib
 import ast
 import importlib.metadata
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import tarfile
+import tempfile
 import tomllib
 import warnings
 from urllib.parse import urlsplit, parse_qs
@@ -99,8 +102,34 @@ def source_audit(root):
 
 
 def unpack_image(archive, destination, *, require_unprivileged=True):
+    destination = Path(destination).absolute()
+    if destination.parent != Path.cwd() or not destination.name:
+        raise ValueError("Image output must be a new directory inside the working directory")
+    directory = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(directory)
+        if info.st_uid != os.geteuid() or info.st_mode & 0o022:
+            raise ValueError("Image audit requires a working directory protected from other writers")
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(destination)
+        fd = os.open(archive, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as source:
+            if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+                raise ValueError("Image archive must be a regular file")
+            with tempfile.TemporaryDirectory(prefix=".image-audit-", dir=".") as temporary:
+                staged = Path(temporary)
+                result = _extract_image(source, staged, require_unprivileged)
+                if destination.exists() or destination.is_symlink():
+                    raise FileExistsError(destination)
+                os.rename(staged.name, destination.name, src_dir_fd=directory, dst_dir_fd=directory)
+                return result
+    finally:
+        os.close(directory)
+
+
+def _extract_image(archive, destination, require_unprivileged):
     # Inspect every final-image layer, including deleted lower-layer files.
-    with tarfile.open(archive) as outer:
+    with tarfile.open(fileobj=archive) as outer:
         manifest=json.load(outer.extractfile('manifest.json'))
         if len(manifest)!=1:raise ValueError('Expected one saved image')
         config=json.load(outer.extractfile(manifest[0]['Config']))

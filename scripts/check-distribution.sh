@@ -56,7 +56,8 @@ docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-
   --mount "type=bind,src=$PWD/scripts/distribution_audit.py,dst=/audit.py,readonly" \
   --mount "type=bind,src=$scratch/image.tar,dst=/image.tar,readonly" \
   --mount "type=bind,src=$scratch/layers,dst=/layers" \
-  --entrypoint /opt/runtime/bin/python "$image" -I /audit.py image /image.tar --output /layers
+  --workdir /layers \
+  --entrypoint /opt/runtime/bin/python "$image" -I /audit.py image /image.tar --output inspected
 scan "$scratch/layers"
 # Static metadata only: no server, database, credentials or external requests.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
