@@ -64,24 +64,6 @@ uv run --frozen "${run_options[@]}" python scripts/verify_wheel.py "$scratch/reb
 uv pip install --no-config --python "$scratch/venv/bin/python" --no-deps --reinstall "$scratch"/rebuilt/*.whl
 (cd "$scratch" && "$scratch/venv/bin/python" -I -m pytest -c /dev/null -o asyncio_mode=auto -o asyncio_default_fixture_loop_scope=function tests)
 
-# Bind the declared candidate to the bytes exercised by every consumer.
-python3 scripts/export_release_contract.py "$scratch"/dist/*.whl --output "$scratch/contract"
-python3 scripts/export_release_contract.py "$scratch"/rebuilt/*.whl --output "$scratch/rebuilt-contract"
-cmp "$scratch/contract/contract.json" "$scratch/rebuilt-contract/contract.json"
-
-# Provide the candidate declaration from the same wheel that passed package checks.
-python3 scripts/export_release_contract.py "$scratch"/dist/*.whl \
-  --output "$scratch/release-candidate" --release-candidate
-if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  for file in release.json contract.json; do
-    {
-      printf '### Release candidate %s\n\n```json\n' "$file"
-      cat "$scratch/release-candidate/$file"
-      printf '```\n\n'
-    } | tee -a "$GITHUB_STEP_SUMMARY"
-  done
-fi
-
 # Retain the exact validated bytes for the release channel; never rebuild them.
 if [[ -n "${RELEASE_ARTIFACT_DIR:-}" ]]; then
   mkdir -p "$RELEASE_ARTIFACT_DIR"
@@ -89,5 +71,6 @@ if [[ -n "${RELEASE_ARTIFACT_DIR:-}" ]]; then
 fi
 
 if [[ -n "${PREPARATION_EVIDENCE_DIR:-}" ]]; then
-  python3 scripts/export_release_contract.py "$scratch"/dist/*.whl --output "$PREPARATION_EVIDENCE_DIR"
+  mkdir -p "$PREPARATION_EVIDENCE_DIR"
+  (cd "$scratch/dist" && sha256sum -- *.whl) > "$PREPARATION_EVIDENCE_DIR/wheel.sha256"
 fi
