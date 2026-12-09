@@ -3,11 +3,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 jobs:
   package:
+    permissions:
+      contents: read
+      packages: write
     if: github.ref == 'refs/heads/main'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted", "linux", "x64", "debrunner"]') || 'ubuntu-24.04' }}
     outputs:
