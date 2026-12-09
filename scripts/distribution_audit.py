@@ -25,7 +25,7 @@ PUBLIC_GIT = {
 }
 FORBIDDEN_MODULES = ('controlplane_billing', 'payment_service', 'stripe', 'braintree', 'paypalrestsdk')
 PRIVATE_PARTS = {'.git', '.aws', '.azure', '.ssh', 'private-rules', 'review-data', 'node_modules'}
-PRIVATE_VALUE = re.compile(r'(?:acrfyber[a-z0-9]*\.azurecr\.io|[a-z0-9-]+\.privatelink\.[a-z0-9.-]+|[a-z0-9-]+\.ts\.net)', re.I)
+PRIVATE_VALUE = re.compile(r'(?:acrfyber[a-z0-9]{0,56}\.azurecr\.io|[a-z0-9-]{1,63}\.(?:privatelink\.[a-z0-9.-]|ts\.net))', re.I)
 
 
 OWNERS = ('api/', 'controlplane_api/', 'controlplane_db/', 'controlplane_events/',
