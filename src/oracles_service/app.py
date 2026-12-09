@@ -70,11 +70,12 @@ def create_app(
         else:
             await install_tenant_event_publisher(service_name=svc_name)
 
-        yield
-
-        await shutdown_tenant_event_publisher()
-        if engine is not None:
-            await engine.dispose()
+        try:
+            yield
+        finally:
+            await shutdown_tenant_event_publisher()
+            if engine is not None:
+                await engine.dispose()
 
     app = FastAPI(
         lifespan=lifespan,

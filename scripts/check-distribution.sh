@@ -49,7 +49,7 @@ if [[ "$owned_image" == 1 ]]; then
   docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
     --file "$scratch/source/Dockerfile" --tag "$image" "$scratch/dist"
 fi
-test "$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')" = "$(git rev-parse HEAD)"
+[[ "$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')" == "$(git rev-parse HEAD)" ]]
 docker save --output "$scratch/image.tar" "$image"
 python3 scripts/assert-no-source-bundles.py "$scratch/image.tar"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
