@@ -80,9 +80,8 @@ def validate_operand(value: str) -> str:
         return value
     if LOCAL_SOURCE.fullmatch(value) or CONTAINER_OPERAND.fullmatch(value):
         return value
-    if value.startswith("ghcr.io/") and "@" not in value and ":" not in value:
-        validate_repository(value)
-        return value
+    if GHCR_REPOSITORY.fullmatch(value):
+        return validate_repository(value)
     raise PublishError(f"unsupported docker operand: {value!r}")
 
 

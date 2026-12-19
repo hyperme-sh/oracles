@@ -2,15 +2,14 @@
 
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from publish_qualified_runtime import (
     MANIFEST_NOT_FOUND,
     PublishError,
-    ensure_local_matches_remote,
     ghcr_source_candidates,
     manifest_missing,
     pick_ghcr_source,
@@ -62,26 +61,26 @@ class ManifestHelpers(unittest.TestCase):
 class PublishShaTag(unittest.TestCase):
     def test_reuses_existing_sha_tag_when_config_ids_match(self):
         digest = "sha256:" + "a" * 64
-        with mock.patch("publish_qualified_runtime.run") as run:
-            with mock.patch("publish_qualified_runtime.manifest_lookup_error", return_value=None):
-                with mock.patch("publish_qualified_runtime.manifest_digest", return_value=digest):
-                    with mock.patch("publish_qualified_runtime.ensure_local_matches_remote"):
-                        result = publish_sha_tag("local:1", "ghcr.io/example/runtime", "f" * 40)
+        with unittest.mock.patch("publish_qualified_runtime.run") as run:
+            with unittest.mock.patch("publish_qualified_runtime.manifest_lookup_error", return_value=None):
+                with unittest.mock.patch("publish_qualified_runtime.manifest_digest", return_value=digest):
+                    with unittest.mock.patch("publish_qualified_runtime.ensure_local_matches_remote"):
+                        result = publish_sha_tag("local:1", "ghcr.io/hyperme-sh/oracles/runtime", "f" * 40)
         self.assertEqual(result, digest)
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0][:2], ["docker", "pull"])
 
     def test_refuses_to_overwrite_different_sha_tag(self):
         digest = "sha256:" + "c" * 64
-        with mock.patch("publish_qualified_runtime.run"):
-            with mock.patch("publish_qualified_runtime.manifest_lookup_error", return_value=None):
-                with mock.patch("publish_qualified_runtime.manifest_digest", return_value=digest):
-                    with mock.patch(
+        with unittest.mock.patch("publish_qualified_runtime.run"):
+            with unittest.mock.patch("publish_qualified_runtime.manifest_lookup_error", return_value=None):
+                with unittest.mock.patch("publish_qualified_runtime.manifest_digest", return_value=digest):
+                    with unittest.mock.patch(
                         "publish_qualified_runtime.ensure_local_matches_remote",
                         side_effect=PublishError("refusing to overwrite"),
                     ):
                         with self.assertRaises(PublishError):
-                            publish_sha_tag("local:1", "ghcr.io/example/runtime", "f" * 40)
+                            publish_sha_tag("local:1", "ghcr.io/hyperme-sh/oracles/runtime", "f" * 40)
 
     def test_pushes_when_sha_tag_is_missing(self):
         digest = "sha256:" + "d" * 64
@@ -89,28 +88,30 @@ class PublishShaTag(unittest.TestCase):
 
         def fake_run(cmd, *, check=True):
             calls.append(list(cmd))
-            return mock.Mock(returncode=0, stdout="", stderr="")
+            return unittest.mock.Mock(returncode=0, stdout="", stderr="")
 
-        with mock.patch("publish_qualified_runtime.run", side_effect=fake_run):
-            with mock.patch(
+        with unittest.mock.patch("publish_qualified_runtime.run", side_effect=fake_run):
+            with unittest.mock.patch(
                 "publish_qualified_runtime.manifest_lookup_error",
-                return_value="ERROR: ghcr.io/example/runtime:sha-" + "e" * 40 + ": not found",
+                return_value=(
+                    "ERROR: ghcr.io/hyperme-sh/oracles/runtime:sha-" + "e" * 40 + ": not found"
+                ),
             ):
-                with mock.patch("publish_qualified_runtime.manifest_digest", return_value=digest):
-                    with mock.patch("publish_qualified_runtime.ensure_local_matches_remote"):
-                        result = publish_sha_tag("local:1", "ghcr.io/example/runtime", "e" * 40)
+                with unittest.mock.patch("publish_qualified_runtime.manifest_digest", return_value=digest):
+                    with unittest.mock.patch("publish_qualified_runtime.ensure_local_matches_remote"):
+                        result = publish_sha_tag("local:1", "ghcr.io/hyperme-sh/oracles/runtime", "e" * 40)
         self.assertEqual(result, digest)
         self.assertEqual(calls[0][:3], ["docker", "tag", "local:1"])
         self.assertEqual(calls[1][:2], ["docker", "push"])
 
     def test_latest_tag_points_at_published_digest(self):
         digest = "sha256:" + "f" * 64
-        with mock.patch("publish_qualified_runtime.run") as run:
-            with mock.patch("publish_qualified_runtime.manifest_digest", return_value=digest) as inspect:
-                tag_latest("ghcr.io/example/runtime", digest)
+        with unittest.mock.patch("publish_qualified_runtime.run") as run:
+            with unittest.mock.patch("publish_qualified_runtime.manifest_digest", return_value=digest) as inspect:
+                tag_latest("ghcr.io/hyperme-sh/oracles/runtime", digest)
         run.assert_called_once()
         self.assertIn("imagetools", run.call_args.args[0])
-        inspect.assert_called_once_with("ghcr.io/example/runtime:latest")
+        inspect.assert_called_once_with("ghcr.io/hyperme-sh/oracles/runtime:latest")
 
 
 class PickGhcrSource(unittest.TestCase):
@@ -121,11 +122,11 @@ class PickGhcrSource(unittest.TestCase):
         def lookup(ref):
             return None if ref.endswith(":latest") else f"missing {ref}"
 
-        with mock.patch("publish_qualified_runtime.manifest_lookup_error", side_effect=lookup):
+        with unittest.mock.patch("publish_qualified_runtime.manifest_lookup_error", side_effect=lookup):
             self.assertEqual(pick_ghcr_source(repo, revision, "v0.1.0"), f"{repo}:latest")
 
     def test_pick_reports_failure_when_no_candidate_exists(self):
-        with mock.patch("publish_qualified_runtime.manifest_lookup_error", return_value="missing"):
+        with unittest.mock.patch("publish_qualified_runtime.manifest_lookup_error", return_value="missing"):
             with self.assertRaises(PublishError):
                 pick_ghcr_source("ghcr.io/example/runtime", "2" * 40)
 
