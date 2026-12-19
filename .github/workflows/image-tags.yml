@@ -18,5 +18,7 @@ jobs:
           persist-credentials: false
       - name: Check tag and digest handling
         run: python3 .github/scripts/test_check_image_tags.py
+      - name: Check GHCR publication helpers
+        run: python3 .github/scripts/test_publish_qualified_runtime.py
       - name: Check repository image declarations
         run: python3 .github/scripts/check-image-tags.py

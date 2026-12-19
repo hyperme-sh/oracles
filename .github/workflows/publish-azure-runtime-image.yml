@@ -34,6 +34,9 @@ jobs:
       DIGEST: ${{ inputs.digest }}
       MANIFEST: ${{ inputs.manifest }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Scope the Azure CLI and Docker configuration to this job
         run: |
           set -euo pipefail
@@ -91,7 +94,8 @@ jobs:
             manifest_missing "$source"
             revision=$(printf '%s' "$MANIFEST" | base64 -d | jq -er '.source_sha')
             [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
-            input="$repository:sha-$revision"
+            input=$(python3 "$GITHUB_WORKSPACE/.github/scripts/publish_qualified_runtime.py" \
+              --repository "$repository" --revision "$revision" --version-tag "$VERSION_TAG" --pick-source)
           fi
           snapshot="$DOCKER_CONFIG/verified"
           mkdir -m 700 -- "$snapshot"

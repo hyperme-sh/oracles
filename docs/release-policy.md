@@ -7,4 +7,4 @@ workflow checks the owner contract against its latest immutable stable release.
 The first release validates its own declared package contract. Spanopticon admits the published image
 through its own [release workflow](https://github.com/hyperme-sh/spanopticon/blob/main/docs/releases.md).
 
-See [Releasing](releasing.md) for the current channels.
+See [Releasing](releasing.md) for the current image tags.

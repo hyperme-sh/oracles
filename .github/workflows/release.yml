@@ -46,12 +46,13 @@ jobs:
             [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern release-manifest.json --output - |
               jq -e --arg source "$GITHUB_SHA" --arg digest "$IMAGE_DIGEST" \
-                '.channel == "test" and .revision == $source and .digest == $digest' >/dev/null
+                '((.channel == "latest") or (.channel == "test"))
+                 and .revision == $source and .digest == $digest' >/dev/null
             exit 0
           fi
           jq -n --arg repo "$GITHUB_REPOSITORY" --arg tag "$tag" --arg revision "$GITHUB_SHA" \
             --arg image "ghcr.io/${GITHUB_REPOSITORY,,}/runtime" --arg digest "$IMAGE_DIGEST" --arg run "$GITHUB_RUN_ID" \
-            '{schema: 1, repository: $repo, channel: "test", tag: $tag, revision: $revision,
+            '{schema: 1, repository: $repo, channel: "latest", tag: $tag, revision: $revision,
               image: $image, digest: $digest, test_run_id: $run}' > "$RUNNER_TEMP/release-manifest.json"
           echo "publish=true" >> "$GITHUB_OUTPUT"
       - name: Attest the TEST release manifest
@@ -72,5 +73,5 @@ jobs:
           tag="test-$GITHUB_SHA"
           gh release create "$tag" "$RUNNER_TEMP/release-manifest.json" --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --latest=false --title "$tag" \
-            --notes "Qualified GHCR TEST image. See release-manifest.json for the exact build."
+            --notes "Qualified GHCR runtime image. See release-manifest.json for the exact build."
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
