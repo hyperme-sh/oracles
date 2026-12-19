@@ -62,7 +62,8 @@ jobs:
             [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/test-$GITHUB_SHA" --jq .object.sha)" == "$GITHUB_SHA" ]]
             digest=$(gh release download "test-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pattern release-manifest.json --output - |
               jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg image "$repo" '
-                select(.schema == 1 and .channel == "test" and .repository == $repo and .revision == $sha and .image == $image)
+                select(.schema == 1 and (.channel == "latest" or .channel == "test")
+                       and .repository == $repo and .revision == $sha and .image == $image)
                 | .digest | select(test("^sha256:[0-9a-f]{64}$"))')
             [[ "$(docker buildx imagetools inspect "$repo:sha-$GITHUB_SHA" --format '{{printf "%s" .Manifest.Digest}}')" == "$digest" ]]
             echo "digest=$digest" >> "$GITHUB_OUTPUT"
@@ -71,19 +72,32 @@ jobs:
             echo "Could not check for an existing TEST release."
             exit 1
           fi
-          docker tag "$source" "$target"
-          docker push "$target"
-          digest=$(docker buildx imagetools inspect "$target" --format '{{printf "%s" .Manifest.Digest}}')
-          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
-          docker pull "$repo@$digest"
-          test "$(docker image inspect "$source" --format '{{.Id}}')" = "$(docker image inspect "$repo@$digest" --format '{{.Id}}')"
-          # An older rerun can qualify its binary without rolling TEST back.
-          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
-            docker buildx imagetools create --prefer-index=false --tag "$repo:test" "$repo@$digest"
-            test "$(docker buildx imagetools inspect "$repo:test" --format '{{printf "%s" .Manifest.Digest}}')" = "$digest"
+          main_lookup_error=$(mktemp "$DOCKER_CONFIG/main-lookup.XXXXXX")
+          tag_latest=false
+          if main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha 2>"$main_lookup_error"); then
+            [[ "$main_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
+              tag_latest=true
+            fi
+          elif grep -Fq '(HTTP 404)' "$main_lookup_error"; then
+            echo "Could not resolve the current main branch tip." >&2
+            exit 1
+          else
+            echo "Could not verify whether this build is still the main branch tip." >&2
+            cat "$main_lookup_error" >&2
+            exit 1
           fi
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          publish_args=(
+            python3 .github/scripts/publish_qualified_runtime.py
+            --local-source "$source"
+            --repository "$repo"
+            --revision "$GITHUB_SHA"
+            --github-output "$GITHUB_OUTPUT"
+          )
+          if [[ "$tag_latest" == true ]]; then
+            publish_args+=(--tag-latest)
+          fi
+          "${publish_args[@]}"
       - name: Clean job-owned runtime and package bytes
         if: always()
         run: |

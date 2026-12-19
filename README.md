@@ -26,8 +26,9 @@ belongs to Infra's scheduled `oracles-installed` lane and is never started by ha
 
 The Dockerfile installs the qualified wheel and its locked dependencies into an
 unprivileged runtime. It does not retain the package archive inside the image.
-The existing main workflow validates and publishes its TEST channel independently
-of other services. Production publication remains separately authorized.
+The existing main workflow validates and publishes the qualified runtime image
+(`sha-<revision>` and `:latest` on the main tip) independently of other services.
+Production publication remains separately authorized.
 
 Read-only preparation CI builds without dependency credentials, scans committed
 source and every final-image layer, checks for private content and hosted payment
@@ -77,15 +78,15 @@ gh attestation verify runtime-release-manifest.json --repo hyperme-sh/oracles \
 
 Confirm that the manifest's `test_run_id` names a successful `package.yml`
 run for `source_sha`. For an authorized promotion, use
-`docker buildx imagetools inspect IMAGE:prod --format '{{printf "%s" .Manifest.Digest}}'`
-or the selected minor tag and repeat for `latest` in both registries. Each
-result must equal the signed manifest's `digest` for the promoted version.
+`docker buildx imagetools inspect IMAGE:vX.Y.Z --format '{{printf "%s" .Manifest.Digest}}'`
+and repeat for `latest` in both registries when checking the moving pointer.
+Each result must equal the signed manifest's `digest` for the promoted version.
 Deploy and pull using the selected tag.
 
 ## Container image selection
 
 CI qualifies the current build. Historical registry image reviews have been retired.
 
-Container builds and CI select images by version or channel tag. CI checks
+Container builds and CI select images by version tag or `:latest`. CI checks
 Dockerfiles, Compose files, and workflow image declarations for digest selectors.
 A resolved digest may be recorded as provenance.

@@ -5,13 +5,15 @@ on:
     paths:
       - '.github/workflows/*'
       - 'scripts/test-azure-runtime.py'
-      - 'scripts/publish-test*'
+      - '.github/scripts/publish_qualified_runtime.py'
+      - '.github/scripts/test_publish_qualified_runtime.py'
   push:
     branches: [main]
     paths:
       - '.github/workflows/*'
       - 'scripts/test-azure-runtime.py'
-      - 'scripts/publish-test*'
+      - '.github/scripts/publish_qualified_runtime.py'
+      - '.github/scripts/test_publish_qualified_runtime.py'
 
 permissions:
   contents: read
