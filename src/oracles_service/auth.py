@@ -1,20 +1,15 @@
-"""Product API-key / purpose-grant gate for oracles attest.
-
-Reuses the TURN / Hypermesh IR pattern: marketplace tenant +
-machine/service API key (X-Api-Key or Bearer) or an API-key
-exchange JWT with purpose=service. Format-only on the raw key.
-
-Does not invent SIWE-as-spanopticon-login. Does not accept Keycloak
-as s3r.ch login. Hypermesh renter/ir purposes and hm_* identities
-stay out.
-"""
+"""Separate service and s3r.ch browser credentials for attestation."""
 
 from __future__ import annotations
 
 import os
+import re
+import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from oracles_service.browser_keys import browser_validator
+from jwt import PyJWTError
 from fastapi import HTTPException, Request
 
 from oracles_service.tenant import require_tenant_id
@@ -163,3 +158,46 @@ def require_service_grant(request: Request) -> ServiceGrant:
         )
 
     raise AttestUnauthorized()
+
+
+def _browser_claims(claims: dict, tenant: str) -> bool:
+    audience = claims.get("aud")
+    if isinstance(audience, str):
+        audience = [audience]
+    scope = claims.get("scope")
+    subject = claims.get("sub")
+    return (
+        claims.get("azp") == "s3rch-web" and claims.get("typ") == "Bearer"
+        and isinstance(audience, list) and "s3rch-web" in audience
+        and type(claims.get("exp")) is int and claims["exp"] > time.time()
+        and isinstance(subject, str) and bool(subject.strip())
+        and "purpose" not in claims and "spanopticon_auth" not in claims
+        and isinstance(scope, str) and "oracles:attest" in scope.split()
+        and all(claims.get(key, tenant) == tenant for key in (TENANT_CLAIM, "tenant_id"))
+        and all(isinstance(claims.get(key), str)
+                and re.fullmatch(r"[A-Za-z0-9_-]{64}[.][A-Za-z0-9_-]{64}", claims[key])
+                for key in ("principal", "currentKey"))
+    )
+
+
+async def require_attestation(request: Request) -> None:
+    """Accept service credentials first. Browser authority is independently verified."""
+    try:
+        require_service_grant(request)
+        return
+    except AttestUnauthorized:
+        tenant = str(require_tenant_id(request))
+        token = _bearer(request)
+        if (not token or not looks_like_jwt(token)
+                or os.getenv("S3RCH_SPANOPTICON_TENANT_ID") != tenant
+                or os.getenv("ORACLES_AUTH_MODE", "compatible") not in ("compatible", "scoped-exchange")
+                or len(request.headers.getlist("authorization")) != 1
+                or request.headers.getlist("x-tenant-id") != [tenant]
+                or "x-api-key" in request.headers or "cookie" in request.headers):
+            raise
+    try:
+        claims = await browser_validator().validate(token)
+    except (PyJWTError, ValueError, TypeError, OverflowError):
+        raise AttestUnauthorized() from None
+    if not _browser_claims(claims, tenant):
+        raise AttestUnauthorized()

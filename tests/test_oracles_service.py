@@ -145,7 +145,7 @@ async def test_attest_default_mock_upstream_without_injection(event_sink, monkey
         "postgresql+asyncpg://x:x@localhost:1/x",
     )
     monkeypatch.setattr(api_config.settings, "service_name", "oracles-service-test")
-    app = create_app(test_event_sink=event_sink, enable_db_middleware=False)
+    app = create_app(test_event_sink=event_sink)
 
     import httpx
     from asgi_lifespan import LifespanManager
@@ -377,3 +377,60 @@ async def test_invalid_timeout_returns_503(http_client, tenant_headers, monkeypa
     )
     assert response.status_code == 503
     assert "ORACLES_HTTP_TIMEOUT_S" in response.json()["detail"]
+
+
+@pytest.fixture
+def browser_grant(monkeypatch, tenant_a):
+    from unittest.mock import AsyncMock
+    import time
+    from oracles_service import auth
+
+    monkeypatch.setenv("S3RCH_SPANOPTICON_TENANT_ID", str(tenant_a))
+    key = "a" * 64 + "." + "b" * 64
+    claims = dict(azp="s3rch-web", aud=["s3rch-web"], typ="Bearer", sub="member",
+                  scope="oracles:attest", exp=int(time.time()) + 60, principal=key, currentKey=key)
+    validator = AsyncMock()
+    validator.validate.return_value = claims
+    monkeypatch.setattr(auth, "browser_validator", lambda: validator)
+    monkeypatch.setattr(auth, "_exchange_jwt_claims", lambda token: None)
+    return validator, {"Authorization": "Bearer abc.def.ghi", "X-Tenant-ID": str(tenant_a)}
+
+
+async def _browser_request(client, headers):
+    return await client.post("/api/v1/oracles/v0/attest", headers=headers,
+                             json={"kind": "public_attestation", "subject": _ATTEST_SUBJECT})
+
+
+@pytest.mark.asyncio
+async def test_browser_attestation(http_client, browser_grant, monkeypatch):
+    validator, headers = browser_grant
+    monkeypatch.setenv("ORACLES_AUTH_MODE", "scoped-exchange")
+    response = await _browser_request(http_client, headers)
+    assert response.status_code == 200
+    assert response.json()["digest"] == _digest(_ATTEST_PAYLOAD)
+    validator.validate.assert_awaited_once_with("abc.def.ghi")
+
+
+@pytest.mark.parametrize("change", [
+    {"azp": "other"}, {"aud": "other"}, {"scope": "oracles:attest:other"},
+    {"typ": "ID"}, {"purpose": "service"}, {"exp": 1}, {"principal": ""},
+    {"currentKey": None}, {"tenant_id": "foreign"}, {"https://spanopticon.dev/tenant_id": "foreign"},
+])
+@pytest.mark.asyncio
+async def test_browser_attestation_claim_mismatch(http_client, browser_grant, change):
+    validator, headers = browser_grant
+    validator.validate.return_value.update(change)
+    assert (await _browser_request(http_client, headers)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_browser_attestation_requires_verified_tenant_and_signature(http_client, browser_grant):
+    from jwt import InvalidTokenError
+
+    validator, headers = browser_grant
+    for other in ({"X-Tenant-ID": "11111111-bbbb-cccc-dddd-eeeeeeeeeeee"},
+                  {"Cookie": "session=unused"}, {"X-Api-Key": "mixed"}):
+        assert (await _browser_request(http_client, headers | other)).status_code == 401
+    validator.validate.assert_not_awaited()
+    validator.validate.side_effect = InvalidTokenError()
+    assert (await _browser_request(http_client, headers)).status_code == 401

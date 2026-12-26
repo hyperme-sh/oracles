@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request, status
 
-from oracles_service.auth import require_service_grant
+from oracles_service.auth import require_attestation
 from oracles_service.domain.models import AttestRequest, AttestResponse
 from oracles_service.settings import (
     AttestSubjectError,
@@ -44,14 +44,14 @@ def _upstream(request: Request) -> AttestUpstream:
     summary="Observe a public attestation or relay subject",
     description=(
         "Returns a structured observation (status + sha256 digest) from a "
-        "mockable upstream. Product API key or purpose=service exchange JWT. "
+        "mockable upstream. Product credential or scoped s3rch-web user token. "
         "Does not run SIWE / ERC-1271 / ENS (browser-first). Does not write "
         "Gun. Observed bytes and secrets are never returned."
     ),
 )
 async def attest_public(request: Request, body: AttestRequest) -> AttestResponse:
     require_tenant_id(request)
-    require_service_grant(request)
+    await require_attestation(request)
     try:
         subject = sanitize_subject(body.kind, body.subject)
     except AttestSubjectError as exc:

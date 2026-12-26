@@ -4,7 +4,7 @@ Oracles provides scoped attestation and relay observations. The service version
 remains `0.1.0`, under the existing Apache-2.0 license.
 
 `POST /api/v1/oracles/v0/attest` accepts a tenant and a product API key or a
-`purpose=service` exchange token. `GET /api/v1/health/` is unauthenticated.
+`purpose=service` exchange token. [Scoped browser access](docs/features/browser-attestation.md) is also supported. `GET /api/v1/health/` is unauthenticated.
 The default upstream is a mock. This version has no persistent state and publishes
 no domain events. `edge-routes.json` defines the edge route contract.
 
