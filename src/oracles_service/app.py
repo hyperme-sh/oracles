@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from controlplane_api.exceptions import ForbiddenException, UnauthorizedException
 from controlplane_api.logging import configure_logging
@@ -15,13 +14,10 @@ from api.infrastructure.messaging.tenant_event_publisher import (
     set_tenant_event_publisher,
     shutdown_tenant_event_publisher,
 )
-from controlplane_tenancy.db_session import configure_session_maker
 from controlplane_api.service_cors import add_optional_service_cors
 from controlplane_api.health import router as health_router
 from controlplane_api.version import router as version_router
-from controlplane_db.session import normalize_database_url
 from oracles_service.interfaces.api.routes import router as oracles_router
-from oracles_service.middleware import OraclesServiceDbMiddleware
 from oracles_service.upstream import AttestUpstream
 
 logger = get_logger(__name__)
@@ -30,7 +26,6 @@ logger = get_logger(__name__)
 def create_app(
     *,
     test_event_sink: list | None = None,
-    enable_db_middleware: bool = True,
     service_name: str | None = None,
     attest_upstream: AttestUpstream | None = None,
 ) -> FastAPI:
@@ -39,13 +34,6 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         configure_logging()
-        engine = None
-        if enable_db_middleware:
-            engine = create_async_engine(normalize_database_url(settings.database_url))
-            maker = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
-            configure_session_maker(maker)
-            app.state.async_engine = engine
-
         if test_event_sink is not None:
 
             class _ListSink:
@@ -74,8 +62,6 @@ def create_app(
             yield
         finally:
             await shutdown_tenant_event_publisher()
-            if engine is not None:
-                await engine.dispose()
 
     app = FastAPI(
         lifespan=lifespan,
@@ -125,19 +111,17 @@ def create_app(
             "name": "X-Api-Key",
             "description": (
                 "Product API key (prefix.secret) plus X-Tenant-ID. "
-                "Machine/service credential for integrators. "
-                "s3r.ch later hops SIWE on its own Next origin, then calls "
-                "attest with this key — Keycloak is not s3r.ch login."
+                "Machine/service credential for integrators."
             ),
         }
         schemes["BearerAuth"] = {
             "type": "http",
             "scheme": "bearer",
-            "bearerFormat": "API key or exchange JWT",
+            "bearerFormat": "API key or JWT",
             "description": (
                 "Same product API key as Bearer, or a gateway-minted "
                 "API-key exchange JWT with purpose=service. "
-                "Not Keycloak-as-s3r.ch-login. Not SIWE-as-spanopticon-login."
+                "The s3rch-web browser uses a user token scoped to oracles:attest."
             ),
         }
         app.openapi_schema = schema
@@ -145,8 +129,6 @@ def create_app(
 
     app.openapi = custom_openapi
 
-    if enable_db_middleware:
-        app.add_middleware(OraclesServiceDbMiddleware)
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(version_router)
     app.include_router(oracles_router, prefix="/api/v1")

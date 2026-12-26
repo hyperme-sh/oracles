@@ -64,7 +64,6 @@ def app(event_sink, attest_upstream, monkeypatch):
 
     return create_app(
         test_event_sink=event_sink,
-        enable_db_middleware=False,
         attest_upstream=attest_upstream,
     )
 
