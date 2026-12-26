@@ -391,7 +391,7 @@ def browser_grant(monkeypatch, tenant_a):
                   scope="oracles:attest", exp=int(time.time()) + 60, principal=key, currentKey=key)
     validator = AsyncMock()
     validator.validate.return_value = claims
-    monkeypatch.setattr(auth, "get_keycloak_jwt_validator", lambda: validator)
+    monkeypatch.setattr(auth, "browser_validator", lambda: validator)
     monkeypatch.setattr(auth, "_exchange_jwt_claims", lambda token: None)
     return validator, {"Authorization": "Bearer abc.def.ghi", "X-Tenant-ID": str(tenant_a)}
 

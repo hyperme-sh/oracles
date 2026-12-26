@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from controlplane_identity.security.keycloak_jwt import get_keycloak_jwt_validator
+from oracles_service.browser_keys import browser_validator
 from jwt import PyJWTError
 from fastapi import HTTPException, Request
 
@@ -196,7 +196,7 @@ async def require_attestation(request: Request) -> None:
                 or "x-api-key" in request.headers or "cookie" in request.headers):
             raise
     try:
-        claims = await get_keycloak_jwt_validator().validate(token)
+        claims = await browser_validator().validate(token)
     except (PyJWTError, ValueError, TypeError, OverflowError):
         raise AttestUnauthorized() from None
     if not _browser_claims(claims, tenant):

@@ -19,3 +19,9 @@ The handler returns an observation and digest. It stores no records and
 requires no consumer database session. Any future durable state belongs in
 Plane. CI injects the verifier and mock observation source. No live provider
 or signing operation is required.
+
+The browser verifier uses one signing-key snapshot per process for 60 seconds.
+Unknown key IDs are refused until the next refresh. Only one lookup can run
+at a time with a three-second socket timeout. During refresh, or for ten
+seconds after a failed attempt, unavailable keys fail closed. Allow for this
+cache interval when rotating issuer keys.
