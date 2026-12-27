@@ -38,14 +38,8 @@ def authfile():
     return str(Path(os.environ["DOCKER_CONFIG"]) / "config.json")
 
 
-def image_revision(ref):
-    return command("skopeo", "inspect", f"--authfile={authfile()}",
-                   "--format", '{{ index .Labels "org.opencontainers.image.revision" }}',
-                   "--", f"docker://{ref}")
-
-
-def copy(source, destination):
-    command("skopeo", "copy", f"--authfile={authfile()}", "--all", source, f"docker://{destination}")
+def copy(image, destination):
+    command("skopeo", "copy", f"--authfile={authfile()}", "--all", f"docker-daemon:{image}", f"docker://{destination}")
 
 
 def publish(image, repositories, version, revision, repo):
@@ -60,19 +54,15 @@ def publish(image, repositories, version, revision, repo):
         command("gh", "api", "--method", "POST", f"repos/{repo}/git/refs",
                 "-f", f"ref=refs/tags/{tag}", "-f", f"sha={revision}")
 
-    source = f"docker-daemon:{image}"
-    if retry:
-        # Reuse an existing copy only when its source revision is known.
-        for ref, found in zip(refs, present):
-            if found and image_revision(ref) == revision:
-                source = f"docker://{ref}"
-                break
+    # Registry tags and labels are mutable. Only the checked local build can supply bytes.
+    if any(present):
+        print("::warning::Preserving existing versions. A retry build may differ from the original.")
     for ref, found in zip(refs, present):
         if not found:
-            copy(source, ref)
+            copy(image, ref)
     if command("gh", "api", f"repos/{repo}/git/ref/heads/main", "--jq", ".object.sha") == revision:
         for name in repositories:
-            copy(source, f"{name}:latest")
+            copy(image, f"{name}:latest")
     print(f"Published {tag} to {', '.join(repositories)}")
     return tag
 

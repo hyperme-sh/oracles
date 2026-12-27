@@ -27,29 +27,26 @@ class PublicationTests(unittest.TestCase):
     @patch.object(publisher, "exists", side_effect=[True, False])
     @patch.object(publisher, "copy")
     @patch.object(publisher, "command", side_effect=["v0.1.2\tmain", "newer"])
-    def test_retry_repairs_only_missing_copy(self, command, copy, exists):
-        with patch.object(publisher, "image_revision", return_value="main"):
-            self.publish()
-        copy.assert_called_once_with("docker://ghcr:v0.1.2", "acr:v0.1.2")
+    def test_stale_retry_repairs_missing_version_only(self, command, copy, exists):
+        self.publish()
+        copy.assert_called_once_with("local", "acr:v0.1.2")
 
-    @patch.object(publisher, "exists", side_effect=[True, False])
-    @patch.object(publisher, "copy")
-    @patch.object(publisher, "command", side_effect=["v0.1.2\tmain", "newer"])
-    def test_unrelated_retry_source_is_not_copied(self, command, copy, exists):
-        with patch.object(publisher, "image_revision", return_value="other"):
-            self.publish()
-        copy.assert_called_once_with("docker-daemon:local", "acr:v0.1.2")
-
-    @patch.object(publisher, "exists", return_value=True)
-    @patch.object(publisher, "copy")
-    @patch.object(publisher, "command", side_effect=["v0.1.2\tmain", "main"])
-    def test_retry_never_promotes_an_unrelated_registry_copy(self, command, copy, exists):
-        with patch.object(publisher, "image_revision", return_value="other"):
-            self.publish()
-        self.assertEqual([item.args for item in copy.call_args_list], [
-            ("docker-daemon:local", "ghcr:latest"),
-            ("docker-daemon:local", "acr:latest"),
-        ])
+    @patch.object(publisher, "authfile", return_value="config.json")
+    def test_retry_uses_only_checked_local_bytes(self, authfile):
+        for present in ([True, False], [False, True], [True, True], [False, False]):
+            with self.subTest(present=present), patch.object(publisher, "exists", side_effect=present), \
+                    patch.object(publisher, "command") as command:
+                # A registry lookup could return a matching but untrusted revision label.
+                command.side_effect = lambda *args: "v0.1.2\tmain" if "--paginate" in args else "main"
+                self.publish()
+                calls = [item.args for item in command.call_args_list if item.args[0] == "skopeo"]
+                destinations = [name + ":v0.1.2" for name, found in zip(("ghcr", "acr"), present)
+                                if not found] + ["ghcr:latest", "acr:latest"]
+                self.assertEqual(calls, [
+                    ("skopeo", "copy", "--authfile=config.json", "--all",
+                     "docker-daemon:local", "docker://" + target)
+                    for target in destinations
+                ])
 
     @patch.object(publisher, "exists", return_value=False)
     @patch.object(publisher, "copy", side_effect=RuntimeError("write failed"))

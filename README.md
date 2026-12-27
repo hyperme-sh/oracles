@@ -65,7 +65,10 @@ records describe earlier builds only; no separate source container is introduced
 Each push to `main` builds the runtime and allocates the next Git patch tag
 on the major.minor line declared in `pyproject.toml`. CI publishes that version
 to `ghcr.io/hyperme-sh/oracles/runtime` and `acrfybereus2cg47.azurecr.io/oracles`. Only the current main revision advances `latest`.
-Retries reuse the Git tag and copy a missing version from the other registry.
+Retries reuse the Git tag and preserve published versions. Only the current
+job's checked local build supplies missing versions and both latest aliases.
+Registry labels cannot establish image identity. CI warns when preserving an
+earlier build because a rebuild of the same commit can produce different bytes.
 Registry write failures fail the run. Publication never depends on matching
 image digests. Infra polls for TEST updates and manages production separately.
 
