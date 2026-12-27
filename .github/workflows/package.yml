@@ -1,127 +1,17 @@
-name: Standalone package
+name: Publish runtime
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 permissions: {}
 jobs:
-  package:
-    permissions:
-      contents: read
-      packages: write
-    if: github.ref == 'refs/heads/main'
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted", "linux", "x64", "debrunner"]') || 'ubuntu-24.04' }}
-    outputs:
-      digest: ${{ steps.registry.outputs.digest }}
-    concurrency:
-      group: oracles-main-runtime
-      cancel-in-progress: false
-    timeout-minutes: 15
-    steps:
-      - name: Prepare release output
-        run: echo "RELEASE_ARTIFACT_DIR=$(mktemp -d "$RUNNER_TEMP/release-dist.XXXXXX")" >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
-        with:
-          version: '0.11.26'
-          python-version: '3.13'
-      - name: Validate Oracles package
-        env:
-          TMPDIR: ${{ runner.temp }}
-        run: bash scripts/check-package.sh
-      - name: Qualify registry runtime from the tested distribution
-        run: |
-          set -euo pipefail
-          uv export --frozen --no-dev --no-emit-project --no-hashes --format requirements-txt -o "$RELEASE_ARTIFACT_DIR/requirements.txt"
-          source="oracles-ci:$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          cp scripts/prepare_notices.py "$RELEASE_ARTIFACT_DIR/"
-          cp -R .github/workflows/third-party-notices "$RELEASE_ARTIFACT_DIR/"
-          docker build -f Dockerfile --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$source" "$RELEASE_ARTIFACT_DIR"
-          docker run --rm --network none --read-only --cap-drop ALL --entrypoint python "$source" -Ic 'from oracles_service.app import app; assert "/api/v1/oracles/v0/attest" in app.openapi()["paths"]'
-      - name: Audit the exact runtime before TEST publication
-        run: bash scripts/check-distribution.sh --image "oracles-ci:$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-      - name: Publish qualified runtime to GHCR
-        id: registry
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/ghcr.XXXXXX")
-          export DOCKER_CONFIG
-          source="oracles-ci:$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          repo="ghcr.io/${GITHUB_REPOSITORY,,}/runtime"
-          target="$repo:sha-$GITHUB_SHA"
-          trap 'docker image rm "$target" >/dev/null 2>&1 || true; rm -rf "$DOCKER_CONFIG"' EXIT
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          record_error=$(mktemp "$DOCKER_CONFIG/test-release.XXXXXX")
-          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/test-$GITHUB_SHA"     --jq 'select(.prerelease and (.draft | not)) | .id' > "$DOCKER_CONFIG/test-release-id" 2>"$record_error"; then
-            test -s "$DOCKER_CONFIG/test-release-id"
-            [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/test-$GITHUB_SHA" --jq .object.sha)" == "$GITHUB_SHA" ]]
-            digest=$(gh release download "test-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pattern release-manifest.json --output - |
-              jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg image "$repo" '
-                select(.schema == 1 and (.channel == "latest" or .channel == "test")
-                       and .repository == $repo and .revision == $sha and .image == $image)
-                | .digest | select(test("^sha256:[0-9a-f]{64}$"))')
-            [[ "$(docker buildx imagetools inspect "$repo:sha-$GITHUB_SHA" --format '{{printf "%s" .Manifest.Digest}}')" == "$digest" ]]
-            echo "digest=$digest" >> "$GITHUB_OUTPUT"
-            exit 0
-          elif ! grep -Fq '(HTTP 404)' "$record_error"; then
-            echo "Could not check for an existing TEST release."
-            exit 1
-          fi
-          main_lookup_error=$(mktemp "$DOCKER_CONFIG/main-lookup.XXXXXX")
-          tag_latest=false
-          if main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha 2>"$main_lookup_error"); then
-            [[ "$main_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
-            if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
-              tag_latest=true
-            fi
-          elif grep -Fq '(HTTP 404)' "$main_lookup_error"; then
-            echo "Could not resolve the current main branch tip." >&2
-            exit 1
-          else
-            echo "Could not verify whether this build is still the main branch tip." >&2
-            cat "$main_lookup_error" >&2
-            exit 1
-          fi
-          publish_args=(
-            python3 .github/scripts/publish_qualified_runtime.py
-            --local-source "$source"
-            --repository "$repo"
-            --revision "$GITHUB_SHA"
-            --github-output "$GITHUB_OUTPUT"
-          )
-          if [[ "$tag_latest" == true ]]; then
-            publish_args+=(--tag-latest)
-          fi
-          "${publish_args[@]}"
-      - name: Clean job-owned runtime and package bytes
-        if: always()
-        run: |
-          docker image rm "oracles-ci:$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >/dev/null 2>&1 || true
-          if [[ "${RELEASE_ARTIFACT_DIR:-}" == "$RUNNER_TEMP"/release-dist.* ]]; then rm -rf "$RELEASE_ARTIFACT_DIR"; fi
-  evidence:
-    name: Qualified OCI ${{ needs.package.outputs.digest }}
-    needs: package
+  publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions: {}
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted", "linux", "x64", "debrunner"]') || 'ubuntu-24.04' }}
-    steps:
-      - name: Verify qualified manifest identity
-        env:
-          DIGEST: ${{ needs.package.outputs.digest }}
-        run: '[[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]'
-
-  test-release:
-    needs: package
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.private && needs.package.outputs.digest != ''
+    concurrency:
+      group: main-runtime
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
-      attestations: write
+      packages: write
       id-token: write
-    uses: ./.github/workflows/release.yml
-    with:
-      digest: ${{ needs.package.outputs.digest }}
+    uses: ./.github/workflows/publish-azure-runtime-image.yml
