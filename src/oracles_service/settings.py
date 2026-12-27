@@ -44,6 +44,7 @@ class AttestSubjectError(ValueError):
 class OraclesSettings:
     upstream: Literal["mock", "http"]
     http_timeout_s: float
+    test_sample: bool = False
 
 
 def _looks_private_or_tailscale(host: str) -> bool:
@@ -125,4 +126,9 @@ def load_oracles_settings() -> OraclesSettings:
         raise OraclesConfigError(message) from exc
     if not math.isfinite(timeout) or timeout <= 0:
         raise OraclesConfigError(message)
-    return OraclesSettings(upstream=raw, http_timeout_s=timeout)  # type: ignore[arg-type]
+    sample = os.environ.get("ORACLES_TEST_SAMPLE") == "true"
+    if sample and (
+        raw != "mock" or os.environ.get("KEYCLOAK_ISSUER") != "https://auth.test.hyperme.sh/realms/controlplane"
+    ):
+        raise OraclesConfigError("The sample requires the TEST issuer and mock upstream")
+    return OraclesSettings(upstream=raw, http_timeout_s=timeout, test_sample=sample)  # type: ignore[arg-type]

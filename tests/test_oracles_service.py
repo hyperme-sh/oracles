@@ -434,3 +434,34 @@ async def test_browser_attestation_requires_verified_tenant_and_signature(http_c
     validator.validate.assert_not_awaited()
     validator.validate.side_effect = InvalidTokenError()
     assert (await _browser_request(http_client, headers)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_browser_sample_only_in_test_mock(monkeypatch):
+    from oracles_service.upstream import default_upstream
+
+    monkeypatch.setenv("ORACLES_UPSTREAM", "mock")
+    monkeypatch.setenv("KEYCLOAK_ISSUER", "https://auth.test.hyperme.sh/realms/controlplane")
+    monkeypatch.delenv("ORACLES_TEST_SAMPLE", raising=False)
+    subject = "s3rch-test-sample"
+    empty = default_upstream(load_oracles_settings())
+    assert (await empty.observe(kind="public_attestation", subject=subject)).status == "not_found"
+    monkeypatch.setenv("ORACLES_TEST_SAMPLE", "true")
+    mock = default_upstream(load_oracles_settings())
+    result = await mock.observe(kind="public_attestation", subject=subject)
+    assert result.status == "observed"
+    assert result.digest == _digest(subject.encode())
+    assert (await mock.observe(kind="public_attestation", subject="other")).status == "not_found"
+
+
+@pytest.mark.parametrize("mode,issuer", [
+    ("http", "https://auth.test.hyperme.sh/realms/controlplane"),
+    ("mock", "https://auth.hyperme.sh/realms/controlplane"),
+    ("mock", ""),
+])
+def test_sample_rejects_other_deployments(monkeypatch, mode, issuer):
+    monkeypatch.setenv("ORACLES_TEST_SAMPLE", "true")
+    monkeypatch.setenv("ORACLES_UPSTREAM", mode)
+    monkeypatch.setenv("KEYCLOAK_ISSUER", issuer)
+    with pytest.raises(OraclesConfigError, match="TEST issuer"):
+        load_oracles_settings()

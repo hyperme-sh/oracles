@@ -25,3 +25,12 @@ Unknown key IDs are refused until the next refresh. Only one lookup can run
 at a time with a three-second socket timeout. During refresh, or for ten
 seconds after a failed attempt, unavailable keys fail closed. Allow for this
 cache interval when rotating issuer keys.
+
+## Static TEST browser
+
+The TEST VM sets `ORACLES_TEST_SAMPLE=true` with the mock upstream and the
+TEST Keycloak issuer. Other issuers and HTTP mode reject this combination.
+After normal authorization, the mock reports an observation for the public
+attestation subject `s3rch-test-sample`. Its payload is the UTF-8 subject
+itself. Only the digest and observation metadata return to the caller.
+The sample is disabled by default and has no external provider or storage.

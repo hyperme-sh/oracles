@@ -104,6 +104,8 @@ def default_upstream(settings: OraclesSettings, *, fetch: FetchFn | None = None)
         if fetch is None:
             fetch = _default_http_fetch(settings.http_timeout_s)
         return HttpAttestUpstream(fetch=fetch, fallback=mock)
+    if settings.test_sample:
+        mock.registry[("public_attestation", "s3rch-test-sample")] = b"s3rch-test-sample"
     return mock
 
 
