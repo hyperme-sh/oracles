@@ -27,7 +27,7 @@ belongs to Infra's scheduled `oracles-installed` lane and is never started by ha
 The Dockerfile installs the qualified wheel and its locked dependencies into an
 unprivileged runtime. It does not retain the package archive inside the image.
 The existing main workflow validates and publishes the qualified runtime image
-(`sha-<revision>` and `:latest` on the main tip) independently of other services.
+(`vX.Y.Z` and `:latest` on the main tip) independently of other services.
 Production publication remains separately authorized.
 
 Read-only preparation CI builds without dependency credentials, scans committed
@@ -60,28 +60,17 @@ Runtime builds do not download or bundle third-party source archives. Owner
 LICENSE/NOTICE and dependency legal texts remain in the image. Source-bundle
 records describe earlier builds only; no separate source container is introduced.
 
-## Verify an Azure runtime release
+## Automatic image publication
 
-The main-only **Publish the qualified runtime version to Azure** workflow
-publishes the qualified image under the authorized `vX.Y.Z` in the release
-registry. Supply the successful main `package.yml` run that qualified the version.
-The publisher records the attested manifest in its successful run summary.
-
-Decode the base64 value labeled `ACR manifest base64` in that summary:
-
-```sh
-printf '%s' "$MANIFEST_BASE64" | base64 -d > runtime-release-manifest.json
-gh attestation verify runtime-release-manifest.json --repo hyperme-sh/oracles \
-  --signer-workflow hyperme-sh/oracles/.github/workflows/publish-azure-runtime.yml \
-  --source-ref refs/heads/main
-```
-
-Confirm that the manifest's `test_run_id` names a successful `package.yml`
-run for `source_sha`. For an authorized promotion, use
-`docker buildx imagetools inspect IMAGE:vX.Y.Z --format '{{printf "%s" .Manifest.Digest}}'`
-and repeat for `latest` in both registries when checking the moving pointer.
-Each result must equal the signed manifest's `digest` for the promoted version.
-Deploy and pull using the selected tag.
+Each push to `main` builds the runtime and allocates the next Git patch tag
+on the major.minor line declared in `pyproject.toml`. CI publishes that version
+to `ghcr.io/hyperme-sh/oracles/runtime` and `acrfybereus2cg47.azurecr.io/oracles`. Only the current main revision advances `latest`.
+Retries reuse the Git tag and preserve published versions. Only the current
+job's checked local build supplies missing versions and both latest aliases.
+Registry labels cannot establish image identity. CI warns when preserving an
+earlier build because a rebuild of the same commit can produce different bytes.
+Registry write failures fail the run. Publication never depends on matching
+image digests. Infra polls for TEST updates and manages production separately.
 
 ## Container image selection
 

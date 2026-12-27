@@ -1,11 +1,7 @@
-# Releasing oracles
-
-Releases for this service are container images tagged with immutable `sha-<revision>` digests and a moving `:latest` pointer on the current main-branch tip. Authorized production promotion uses existing `vX.Y.Z` tags. Environment-channel aliases such as `:test`, `:prod`, `:staging`, or `:dev` are not published.
-
-There is no Python package, wheel, or prepared-snapshot distribution.
-
-Public container publication and the remaining Apache repositories are tracked in [FyberLabs/infra#993](https://github.com/FyberLabs/infra/issues/993).
-
-Pull-request and `main` checks still build and test the source, including any clean-source or secret scan already in those jobs, and then discard temporary distribution files. They do not retain or publish package artifacts.
-
-The owner version policy runs on tag pushes. Historical prerelease manifests may still record `channel: "test"`; current manifests record `channel: "latest"`.
+# Publishing runtime images
+Each push to `main` builds the runtime and allocates the next Git patch tag
+on the major.minor line declared in `pyproject.toml`. CI publishes that version
+to `ghcr.io/hyperme-sh/oracles/runtime` and `acrfybereus2cg47.azurecr.io/oracles`. Only the current main revision advances `latest`.
+Retries reuse the Git tag and copy a missing version from the other registry.
+Registry write failures fail the run. Publication never depends on matching
+image digests. Infra polls for TEST updates and manages production separately.

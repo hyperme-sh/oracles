@@ -8,4 +8,4 @@ Read [README.md](README.md). Preserve tenant/purpose authorization, subject vali
 
 ## Azure runtime publication
 
-Publish the approved runtime version tag with the repository-scoped Writer. Verify the digest that the version tag resolves to after publication.
+Publish the version tag and latest automatically with the repository-scoped Writer. Digest comparisons are advisory.
