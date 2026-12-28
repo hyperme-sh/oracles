@@ -18,6 +18,7 @@ from controlplane_api.service_cors import add_optional_service_cors
 from controlplane_api.health import router as health_router
 from controlplane_api.version import router as version_router
 from oracles_service.interfaces.api.routes import router as oracles_router
+from oracles_service.fleet import router as fleet_router
 from oracles_service.upstream import AttestUpstream
 
 logger = get_logger(__name__)
@@ -132,6 +133,7 @@ def create_app(
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(version_router)
     app.include_router(oracles_router, prefix="/api/v1")
+    app.include_router(fleet_router, prefix="/api/v1")
     add_optional_service_cors(app, env_var="ORACLES_SERVICE_CORS_ORIGINS")
     logger.info("Oracles service: health + /api/v1/oracles/v0/attest + optional CORS")
     from controlplane_api.metrics import install_http_metrics
