@@ -79,3 +79,11 @@ CI qualifies the current build. Historical registry image reviews have been reti
 Container builds and CI select images by version tag or `:latest`. CI checks
 Dockerfiles, Compose files, and workflow image declarations for digest selectors.
 A resolved digest may be recorded as provenance.
+
+## Independent fleet verifier
+
+See [the fleet contract](docs/features/fleet-verifier.md). GET
+/api/v1/oracles/fleet/keys returns public references for ES384 and Ed25519.
+POST /api/v1/oracles/fleet/verify accepts the authenticated Host assignment
+and sustained measurement, returning job_id, revision_id, algorithm and
+signature after independent Plane authorization. No signing through v0/attest.
