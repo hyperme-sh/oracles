@@ -24,3 +24,15 @@ hex (uncompressed SEC1 P-384 or raw Ed25519). The response contains job_id,
 revision_id, algorithm and signature in lowercase hex. Host relays the signature
 to Plane. ES384 uses raw 48-byte R and S components. Legacy Ed25519 approvals
 remain valid. Keep private material exclusively in the Oracles runtime.
+
+
+## Jetson benchmark channel
+
+For NVIDIA benchmarks on `ghcr.io/hyperme-sh/llama-runtime:latest`, Plane can omit
+`approval.runtime_sha256`. Host verifies the channel and measures the running image.
+Oracles signs the observed `measurement.runtime_sha256` and Plane retains it with
+the scorecard. Two builds can qualify under the same revision. An explicit approval
+hash still requires an exact match. Native approvals retain their existing pins.
+
+The TEST startup fixture can replace an active pinned Jetson revision once when
+all other terms match. Cancelled plans and revisions remain cancelled.
