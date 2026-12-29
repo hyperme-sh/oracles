@@ -157,6 +157,20 @@ async def assignment(report, digest):
         raise HTTPException(503, UNAVAILABLE) from None
 
 
+def runtime_matches(report, policy, observed, bound):
+    if "runtime_sha256" in policy:
+        if policy["runtime_sha256"] != observed["runtime_sha256"]:
+            return False
+        return report.runtime != "metal" or (
+            observed["collector_commit"] and observed["collector_commit"] == bound["collector_commit"])
+    if report.runtime == "metal":
+        return (report.image_ref is None and observed["collector_commit"] is not None
+                and policy["runner_version"] == "host-fleet-metal-decode-v1")
+    if report.runtime == "vulkan":
+        return report.image_ref == "ghcr.io/hyperme-sh/llama-runtime:latest-vulkan"
+    return report.runtime == "nvidia"
+
+
 def canonical(report, bound, public):
     if not isinstance(bound, dict) or bound.get("machine_verified") is not True:
         raise HTTPException(403, DENIED)
@@ -179,14 +193,11 @@ def canonical(report, bound, public):
             datetime.fromisoformat(bound["expires_at"]) > datetime.now(UTC)
             and policy.get("algorithm", "Ed25519") == report.algorithm
             and policy["verifier_public_key"] == public
-            and (policy["runtime_sha256"] == observed["runtime_sha256"]
-                 if "runtime_sha256" in policy else report.runtime == "nvidia")
+            and runtime_matches(report, policy, observed, bound)
             and policy["runner_version"] == observed["runner_version"]
             and METRICS[policy["task"]] == observed["metric"]
             and report.sample_ms >= policy["min_sample_ms"]
             and observed["rate"] >= policy["min_rate"]
-            and (report.runtime != "metal" or (
-                observed["collector_commit"] and observed["collector_commit"] == bound["collector_commit"]))
         )
     except (ValueError, KeyError, TypeError, AttributeError):
         valid = False

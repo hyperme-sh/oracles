@@ -116,11 +116,23 @@ async def test_no_authority(http_client, setup, monkeypatch):
     assert (await http_client.get(URL+"/keys")).status_code == 503
 
 
-async def test_channel_signs_each_measured_build(http_client, setup):
+@pytest.mark.parametrize("runtime", ["nvidia", "metal", "vulkan"])
+async def test_channel_signs_each_measured_build(http_client, setup, runtime):
     report, headers, bound = setup
+    report["runtime"] = bound["runtime"] = runtime
+    if runtime == "metal":
+        report["image_ref"] = bound["image_ref"] = None
+        report["measurement"]["runner_version"] = bound["approval"]["runner_version"] = "host-fleet-metal-decode-v1"
+        report["measurement"]["collector_commit"] = "a" * 40
+        bound["collector_commit"] = "b" * 40
+        assert (await http_client.post(URL + "/verify", headers=headers, json=report)).status_code == 403
+    if runtime == "vulkan":
+        report["image_ref"] = bound["image_ref"] = "ghcr.io/hyperme-sh/llama-runtime:latest-vulkan"
     del bound["approval"]["runtime_sha256"]
     for build in ("a", "b"):
         report["measurement"]["runtime_sha256"] = build * 64
+        if runtime == "metal":
+            report["measurement"]["collector_commit"] = build * 40
         response = await http_client.post(URL + "/verify", headers=headers, json=report)
         assert response.status_code == 200
     del report["measurement"]["runtime_sha256"]
