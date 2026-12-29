@@ -179,7 +179,8 @@ def canonical(report, bound, public):
             datetime.fromisoformat(bound["expires_at"]) > datetime.now(UTC)
             and policy.get("algorithm", "Ed25519") == report.algorithm
             and policy["verifier_public_key"] == public
-            and policy["runtime_sha256"] == observed["runtime_sha256"]
+            and (policy["runtime_sha256"] == observed["runtime_sha256"]
+                 if "runtime_sha256" in policy else report.runtime == "nvidia")
             and policy["runner_version"] == observed["runner_version"]
             and METRICS[policy["task"]] == observed["metric"]
             and report.sample_ms >= policy["min_sample_ms"]

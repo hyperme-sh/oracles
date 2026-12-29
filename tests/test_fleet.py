@@ -114,3 +114,14 @@ async def test_no_authority(http_client, setup, monkeypatch):
     assert (await http_client.post(URL+"/verify", json=report, headers=headers)).status_code == 403
     monkeypatch.setenv("PLANE_ORACLES_ASSIGNMENT_ENVIRONMENT", "production")
     assert (await http_client.get(URL+"/keys")).status_code == 503
+
+
+async def test_channel_signs_each_measured_build(http_client, setup):
+    report, headers, bound = setup
+    del bound["approval"]["runtime_sha256"]
+    for build in ("a", "b"):
+        report["measurement"]["runtime_sha256"] = build * 64
+        response = await http_client.post(URL + "/verify", headers=headers, json=report)
+        assert response.status_code == 200
+    del report["measurement"]["runtime_sha256"]
+    assert (await http_client.post(URL + "/verify", headers=headers, json=report)).is_error
